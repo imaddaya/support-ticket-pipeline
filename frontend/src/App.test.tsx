@@ -6,6 +6,47 @@ afterEach(() => {
   cleanup();
   vi.restoreAllMocks();
 });
+
+test("failed jobs require an explicit retry action", async () => {
+  let retries = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/jobs/failed-id/retry")) {
+        expect(init?.method).toBe("POST");
+        retries += 1;
+        return {
+          ok: true,
+          json: async () => ({ id: "new-id", status: "queued" }),
+        };
+      }
+      return {
+        ok: true,
+        json: async () =>
+          url.endsWith("/jobs")
+            ? [
+                {
+                  id: "failed-id",
+                  kind: "csv",
+                  status: "failed",
+                  accepted: 0,
+                  rejected: 0,
+                  duplicates: 0,
+                  error: "Queue unavailable",
+                },
+              ]
+            : { items: [], total: 0, page: 1, page_size: 10 },
+      };
+    }),
+  );
+  render(<App />);
+  await screen.findByText("failed");
+  expect(retries).toBe(0);
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: "Retry job" }));
+  await waitFor(() => expect(retries).toBe(1));
+});
 test("empty state, upload and provider error with explicit retry", async () => {
   let uploaded = false;
   vi.stubGlobal(

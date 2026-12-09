@@ -46,11 +46,15 @@ def enqueue(kind, payload):
         job = Job(kind=kind, payload=payload)
         session.add(job)
         session.flush()
+    return publish_response(job)
+
+
+def publish_response(job):
     ok = publish(job)
-    return JSONResponse(
-        jsonable_encoder({"id": job.id, "task_id": job.task_id, "status": "queued" if ok else "failed"}),
-        status_code=202 if ok else 503,
-    )
+    body = {"id": job.id, "task_id": job.task_id, "status": "queued" if ok else "failed"}
+    if not ok:
+        body["error"] = {"message": "Queue publication failed; check Redis, then explicitly retry."}
+    return JSONResponse(body, status_code=202 if ok else 503)
 
 
 @app.get("/health")
@@ -199,11 +203,7 @@ def analyze(ticket_id: int):
         job = Job(kind="analysis", payload={"ticket_id": ticket_id}, task_id=identity())
         session.add(job)
         session.flush()
-    ok = publish(job)
-    return JSONResponse(
-        {"id": job.id, "task_id": job.task_id, "status": "queued" if ok else "failed"},
-        status_code=202 if ok else 503,
-    )
+    return publish_response(job)
 
 
 @app.put(prefix + "/suggestions/{suggestion_id}/review")

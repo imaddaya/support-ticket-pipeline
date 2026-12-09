@@ -59,6 +59,7 @@ def test_queue_publication_failure(monkeypatch):
     monkeypatch.setattr(process, "apply_async", fail)
     response = client.post("/api/v1/imports/demo", json={"limit": 2})
     assert response.status_code == 503
+    assert "Queue publication failed" in response.json()["error"]["message"]
     assert client.get("/api/v1/jobs/" + response.json()["id"]).json()["status"] == "failed"
 
 
