@@ -6,6 +6,7 @@ from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 from pydantic import BaseModel, Field
 from sqlalchemy import func, or_, select, text
+from starlette.concurrency import run_in_threadpool
 
 from .db import Attempt, InvalidRow, Job, Session, Suggestion, Ticket, identity, now
 from .ingestion import MAX_BYTES, parse_csv
@@ -82,7 +83,7 @@ async def import_csv(file: Annotated[UploadFile, File()]):
         rows = parse_csv(content)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
-    return enqueue("csv", {"rows": rows})
+    return await run_in_threadpool(enqueue, "csv", {"rows": rows})
 
 
 class DemoRequest(BaseModel):
