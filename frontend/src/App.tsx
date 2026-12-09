@@ -7,6 +7,10 @@ type Job = {
   rejected: number;
   duplicates: number;
   error: string | null;
+  label?: string;
+  ticket_id?: number;
+  created_at?: string;
+  invalid_rows?: { row_number: number; error: string }[];
 };
 type Suggestion = {
   id: number;
@@ -24,6 +28,7 @@ type Ticket = {
   body: string;
   source: string;
   suggestions?: Suggestion[];
+  analysis_job?: Job | null;
 };
 type Page = { items: Ticket[]; total: number; page: number; page_size: number };
 const categories = ["billing", "account", "technical", "other"];
@@ -52,11 +57,23 @@ export default function App() {
     [category, setCategory] = useState("");
   const [reviewCategory, setReviewCategory] = useState("other"),
     [summary, setSummary] = useState(""),
-    [report, setReport] = useState("");
+    [report, setReport] = useState<Job | null>(null);
+  const [jobPage, setJobPage] = useState(1),
+    [jobTotal, setJobTotal] = useState(0);
+  const [feedback, setFeedback] = useState<Job | null>(null);
+  const trackedJob = useRef<{ id: string; label: string } | null>(null);
+  const reportContainer = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (report)
+      reportContainer.current?.scrollIntoView?.({
+        behavior: "smooth",
+        block: "center",
+      });
+  }, [report]);
   const gate = useRef(false),
     selectedId = useRef<number | null>(null);
-  const query = useRef({ page, q, source, category });
-  query.current = { page, q, source, category };
+  const query = useRef({ page, q, source, category, jobPage });
+  query.current = { page, q, source, category, jobPage };
   const requestVersion = useRef(0),
     loadController = useRef<AbortController | null>(null),
     selectionVersion = useRef(0),
@@ -74,10 +91,12 @@ export default function App() {
       version === requestVersion.current && !controller.signal.aborted;
     const ticketId = selectedId.current;
     const ticketVersion = selectionVersion.current;
-    const { page, q, source, category } = query.current;
+    const { page, q, source, category, jobPage } = query.current;
     try {
       const [j, t] = await Promise.all([
-        api("/jobs", { signal: controller.signal }),
+        api(`/jobs?page=${jobPage}&page_size=10`, {
+          signal: controller.signal,
+        }),
         api(
           "/tickets?" +
             new URLSearchParams({
@@ -90,8 +109,20 @@ export default function App() {
         ),
       ]);
       if (!current()) return;
-      setJobs(j);
+      setJobs(j.items);
+      setJobTotal(j.total);
+      if (jobPage > 1 && (jobPage - 1) * 10 >= j.total)
+        setJobPage(Math.max(1, Math.ceil(j.total / 10)));
       setData(t);
+      const tracked = trackedJob.current;
+      if (tracked) {
+        const result = await api("/jobs/" + tracked.id, {
+          signal: controller.signal,
+        });
+        if (current() && trackedJob.current?.id === tracked.id) {
+          setFeedback({ ...result, label: tracked.label });
+        }
+      }
       if (ticketId && ticketVersion === selectionVersion.current) {
         const detail = await api("/tickets/" + ticketId, {
           signal: controller.signal,
@@ -123,7 +154,7 @@ export default function App() {
       clearTimeout(timer);
       cancelLoad();
     };
-  }, [load, cancelLoad, page, q, source, category]);
+  }, [load, cancelLoad, page, q, source, category, jobPage]);
   useEffect(
     () => () => {
       selectionVersion.current += 1;
@@ -162,6 +193,20 @@ export default function App() {
       setReviewCategory(s?.review_category || s?.category || "other");
       setSummary(s?.review_summary || s?.summary || "");
     });
+  }
+  async function startJob(path: string, label: string, init?: RequestInit) {
+    const result = await api(path, init);
+    trackedJob.current = { id: result.id, label };
+    setFeedback({ ...result, label });
+    setJobPage(1);
+    setReport(null);
+    if (selectedId.current && path.endsWith("/analysis")) {
+      setSelected((current) =>
+        current?.id === selectedId.current
+          ? { ...current, analysis_job: { ...result, label } }
+          : current,
+      );
+    }
   }
   const suggestion = selected?.suggestions?.[0];
   useEffect(() => {
@@ -204,7 +249,10 @@ export default function App() {
                 if (!file) throw Error("Choose a CSV file");
                 const body = new FormData();
                 body.append("file", file);
-                await api("/imports/csv", { method: "POST", body });
+                await startJob("/imports/csv", file.name, {
+                  method: "POST",
+                  body,
+                });
               });
             }}
           >
@@ -217,7 +265,14 @@ export default function App() {
               accept=".csv"
               onChange={(e) => setFile(e.target.files?.[0] || null)}
             />
-            <button disabled={busy || !file}>Import CSV</button>
+            <button disabled={busy || !file}>
+              {busy ? "Submitting…" : "Import CSV"}
+            </button>
+            <p className="meta">
+              Choose a CSV, then click Import CSV once. The result appears
+              below. Importing the same file again does not create duplicate
+              tickets.
+            </p>
           </form>
           <div>
             <h3>Try the external adapter</h3>
@@ -229,7 +284,7 @@ export default function App() {
               disabled={busy}
               onClick={() =>
                 void act(() =>
-                  api("/imports/demo", {
+                  startJob("/imports/demo", "JSONPlaceholder demo import", {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({ limit: 10 }),
@@ -241,10 +296,34 @@ export default function App() {
             </button>
           </div>
         </div>
+        {feedback && (
+          <div
+            className={feedback.status === "failed" ? "error" : "notice"}
+            role="status"
+          >
+            <strong>{feedback.label}</strong>:{" "}
+            {feedback.status === "completed"
+              ? "Finished"
+              : feedback.status === "failed"
+                ? "Failed"
+                : feedback.status === "running"
+                  ? "Processing…"
+                  : "Queued — waiting for the worker…"}
+            {feedback.status === "completed" && (
+              <p>
+                {feedback.kind === "analysis"
+                  ? "Your AI suggestion is ready in the selected ticket."
+                  : `${feedback.accepted} new tickets · ${feedback.duplicates} already saved · ${feedback.rejected} invalid rows. Open a ticket in section 03 below.`}
+              </p>
+            )}
+            {feedback.error && <p>{feedback.error}</p>}
+          </div>
+        )}
       </section>
       <section>
         <h2>
-          02 / Processing jobs <small>Updates every 2 seconds</small>
+          02 / Processing jobs{" "}
+          <small>10 per page · updates automatically</small>
         </h2>
         {loading ? (
           <p role="status">Loading jobs…</p>
@@ -255,39 +334,52 @@ export default function App() {
             <table>
               <thead>
                 <tr>
-                  <th>Job / type</th>
+                  <th>Task / file</th>
                   <th>Status</th>
-                  <th>Accepted</th>
-                  <th>Rejected</th>
-                  <th>Duplicates</th>
+                  <th>New tickets</th>
+                  <th>Invalid rows</th>
+                  <th>Already saved</th>
                   <th>Actions</th>
                 </tr>
               </thead>
               <tbody>
                 {jobs.map((j) => (
-                  <tr key={j.id}>
+                  <tr
+                    key={j.id}
+                    className={feedback?.id === j.id ? "latest-job" : ""}
+                  >
                     <td>
-                      <code title={j.id}>{j.id.slice(0, 8)}</code> / {j.kind}
+                      <strong>
+                        {j.label ||
+                          (j.kind === "csv"
+                            ? "CSV import"
+                            : j.kind === "analysis"
+                              ? "AI suggestion"
+                              : "Demo import")}
+                      </strong>
+                      <div className="meta">
+                        {j.created_at
+                          ? new Date(j.created_at).toLocaleString()
+                          : ""}
+                      </div>
+                      <details>
+                        <summary>Job ID</summary>
+                        <code>{j.id}</code>
+                      </details>
                     </td>
                     <td>
                       <span className={"status " + j.status}>{j.status}</span>
                       {j.error && <p>{j.error}</p>}
                     </td>
-                    <td>{j.accepted}</td>
-                    <td>{j.rejected}</td>
-                    <td>{j.duplicates}</td>
+                    <td>{j.kind === "analysis" ? "—" : j.accepted}</td>
+                    <td>{j.kind === "analysis" ? "—" : j.rejected}</td>
+                    <td>{j.kind === "analysis" ? "—" : j.duplicates}</td>
                     <td>
                       <button
                         disabled={busy}
                         onClick={() =>
                           void act(async () =>
-                            setReport(
-                              JSON.stringify(
-                                await api("/jobs/" + j.id),
-                                null,
-                                2,
-                              ),
-                            ),
+                            setReport(await api("/jobs/" + j.id)),
                           )
                         }
                       >
@@ -298,9 +390,13 @@ export default function App() {
                           disabled={busy}
                           onClick={() =>
                             void act(() =>
-                              api("/jobs/" + j.id + "/retry", {
-                                method: "POST",
-                              }),
+                              startJob(
+                                "/jobs/" + j.id + "/retry",
+                                j.label || "Retried task",
+                                {
+                                  method: "POST",
+                                },
+                              ),
                             )
                           }
                         >
@@ -314,16 +410,55 @@ export default function App() {
             </table>
           </div>
         )}
+        <nav aria-label="Job pages">
+          <button
+            disabled={jobPage === 1 || busy}
+            onClick={() => setJobPage(jobPage - 1)}
+          >
+            Previous jobs
+          </button>
+          <span>
+            Page {jobPage} of {Math.max(1, Math.ceil(jobTotal / 10))} ·{" "}
+            {jobTotal} jobs
+          </span>
+          <button
+            disabled={jobPage * 10 >= jobTotal || busy}
+            onClick={() => setJobPage(jobPage + 1)}
+          >
+            Next jobs
+          </button>
+        </nav>
         {report && (
-          <details open>
-            <summary>Job report (includes row errors and task ID)</summary>
-            <pre>{report}</pre>
-          </details>
+          <div className="job-report" ref={reportContainer}>
+            <h3>Import / task result: {report.label || report.kind}</h3>
+            <p>
+              Status: <strong>{report.status}</strong>
+              {report.kind !== "analysis" && (
+                <>
+                  {" "}
+                  · {report.accepted} new · {report.duplicates} already saved ·{" "}
+                  {report.rejected} invalid
+                </>
+              )}
+            </p>
+            {report.error && <p className="error">{report.error}</p>}
+            {report.invalid_rows?.map((row) => (
+              <p key={row.row_number}>
+                Row {row.row_number}: {row.error}
+              </p>
+            ))}
+            <details>
+              <summary>Technical details</summary>
+              <pre>{JSON.stringify(report, null, 2)}</pre>
+            </details>
+            <button onClick={() => setReport(null)}>Close report</button>
+          </div>
         )}
       </section>
       <section>
         <h2>
-          03 / Review workspace <small>{data.total} tickets</small>
+          03 / Review workspace{" "}
+          <small>{data.total} tickets · 10 per page</small>
         </h2>
         <div className="filters">
           <label>
@@ -393,7 +528,9 @@ export default function App() {
               >
                 Previous
               </button>
-              <span>Page {page}</span>
+              <span>
+                Page {page} of {Math.max(1, Math.ceil(data.total / 10))}
+              </span>
               <button
                 disabled={page * 10 >= data.total || busy}
                 onClick={() => setPage(page + 1)}
@@ -408,26 +545,49 @@ export default function App() {
               <h4>{selected.title}</h4>
               <p className="original">{selected.body}</p>
               <button
-                disabled={
-                  busy ||
-                  jobs.some(
-                    (j) =>
-                      j.kind === "analysis" &&
-                      ["queued", "running"].includes(j.status),
-                  )
-                }
+                disabled={busy || !!selected.analysis_job}
                 onClick={() =>
                   void act(() =>
-                    api("/tickets/" + selected.id + "/analysis", {
-                      method: "POST",
-                    }),
+                    startJob(
+                      "/tickets/" + selected.id + "/analysis",
+                      "AI suggestion: " + selected.title,
+                      {
+                        method: "POST",
+                      },
+                    ),
                   )
                 }
               >
-                Request AI suggestion
+                {selected.analysis_job
+                  ? "Generating AI suggestion…"
+                  : "Request AI suggestion"}
               </button>
+              {selected.analysis_job && (
+                <p role="status" className="notice">
+                  AI{" "}
+                  {selected.analysis_job.status === "running"
+                    ? "is reading this ticket and generating a suggestion"
+                    : "request is queued"}
+                  . This can take up to two minutes. The result will appear here
+                  automatically.
+                </p>
+              )}
+              {!selected.analysis_job &&
+                feedback?.kind === "analysis" &&
+                feedback.ticket_id === selected.id &&
+                feedback.status === "completed" && (
+                  <p className="notice" role="status">
+                    AI suggestion ready. Review the category and summary below.
+                  </p>
+                )}
+              {error && <p className="error">{error}</p>}
               <hr />
-              <h3>AI suggestion · {suggestion?.provider || "Ollama"}</h3>
+              <h3>
+                {selected.analysis_job
+                  ? "Previous AI suggestion"
+                  : "AI suggestion"}{" "}
+                · {suggestion?.provider || "Ollama"}
+              </h3>
               {suggestion ? (
                 <>
                   <p className="meta">
@@ -476,7 +636,12 @@ export default function App() {
                         </label>
                         <button disabled={busy}>Save human review</button>
                         {suggestion.review_category && (
-                          <span role="status"> Review saved</span>
+                          <span role="status">
+                            {suggestion.review_category === reviewCategory &&
+                            suggestion.review_summary === summary
+                              ? " Review saved"
+                              : " Unsaved changes"}
+                          </span>
                         )}
                       </form>
                     </>

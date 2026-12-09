@@ -9,6 +9,131 @@ import {
 } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
+
+test("jobs show ten rows per page with filenames and working navigation", async () => {
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const parsed = new URL(url, "http://test");
+      if (parsed.pathname.endsWith("/jobs")) {
+        const page = Number(parsed.searchParams.get("page"));
+        const items = Array.from({ length: page === 1 ? 10 : 1 }, (_, i) => ({
+          id: `job-${(page - 1) * 10 + i}`,
+          label: `upload-${(page - 1) * 10 + i}.csv`,
+          kind: "csv",
+          status: "completed",
+          accepted: 1,
+          rejected: 0,
+          duplicates: 0,
+        }));
+        return { ok: true, json: async () => ({ items, total: 11 }) };
+      }
+      return { ok: true, json: async () => ({ items: [], total: 0 }) };
+    }),
+  );
+  render(<App />);
+  await screen.findByText("upload-0.csv");
+  expect(screen.getAllByRole("button", { name: "Report" })).toHaveLength(10);
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: "Next jobs" }));
+  await screen.findByText("upload-10.csv");
+  expect(screen.getAllByRole("button", { name: "Report" })).toHaveLength(1);
+  expect(screen.queryByText("upload-0.csv")).toBeNull();
+});
+
+test("AI requests show immediate progress and finish in the selected ticket", async () => {
+  let requested = false;
+  const suggestion = {
+    id: 7,
+    category: "billing",
+    summary: "Two charges",
+    status: "succeeded",
+    provider: "ollama",
+    model: "local-model",
+  };
+  const ticket = {
+    id: 1,
+    title: "Billing example",
+    body: "Synthetic original",
+    source: "synthetic-csv",
+    suggestions: [],
+  };
+  let finished = false;
+  let completePost!: (value: unknown) => void;
+  const post = new Promise((resolve) => {
+    completePost = resolve;
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/analysis")) {
+        requested = true;
+        return { ok: true, json: () => post };
+      }
+      if (url.includes("/jobs?"))
+        return {
+          ok: true,
+          json: async () => ({
+            items: [
+              {
+                id: "unrelated",
+                kind: "analysis",
+                status: "running",
+                ticket_id: 99,
+              },
+            ],
+            total: 1,
+          }),
+        };
+      if (url.endsWith("/jobs/ai-1"))
+        return {
+          ok: true,
+          json: async () => ({
+            id: "ai-1",
+            kind: "analysis",
+            status: finished ? "completed" : "running",
+            accepted: finished ? 1 : 0,
+          }),
+        };
+      if (url.endsWith("/tickets/1"))
+        return {
+          ok: true,
+          json: async () => ({
+            ...ticket,
+            suggestions: finished ? [suggestion] : [],
+            analysis_job:
+              requested && !finished ? { id: "ai-1", status: "running" } : null,
+          }),
+        };
+      return { ok: true, json: async () => ({ items: [ticket], total: 1 }) };
+    }),
+  );
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: /Billing example/ }),
+  );
+  await user.click(
+    screen.getByRole("button", { name: "Request AI suggestion" }),
+  );
+  expect(requested).toBe(true); // An unrelated running job must not disable this ticket.
+  await reactAct(async () => {
+    completePost({ id: "ai-1", status: "queued" });
+    await post;
+  });
+  await screen.findByText(/AI is reading this ticket/);
+  expect(
+    (
+      screen.getByRole("button", {
+        name: "Generating AI suggestion…",
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  finished = true;
+  await screen.findByText("Two charges", {}, { timeout: 4000 });
+  expect(screen.queryByText(/AI is reading this ticket/)).toBeNull();
+});
 afterEach(() => {
   cleanup();
   vi.useRealTimers();
@@ -39,7 +164,8 @@ test("a slow polling detail cannot restore the previously selected ticket", asyn
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string) => {
-      if (url.endsWith("/jobs")) return { ok: true, json: async () => [] };
+      if (url.includes("/jobs?"))
+        return { ok: true, json: async () => ({ items: [], total: 0 }) };
       if (url.endsWith("/tickets/1")) {
         firstDetails += 1;
         return {
@@ -93,7 +219,8 @@ test("a slow superseded search cannot overwrite newer results even if fetch igno
   vi.stubGlobal(
     "fetch",
     vi.fn(async (url: string, init?: RequestInit) => {
-      if (url.endsWith("/jobs")) return { ok: true, json: async () => [] };
+      if (url.includes("/jobs?"))
+        return { ok: true, json: async () => ({ items: [], total: 0 }) };
       const q = new URL(url, "http://test").searchParams.get("q");
       if (q === "old") {
         oldSignal = init?.signal as AbortSignal;
@@ -140,18 +267,21 @@ test("failed jobs require an explicit retry action", async () => {
       return {
         ok: true,
         json: async () =>
-          url.endsWith("/jobs")
-            ? [
-                {
-                  id: "failed-id",
-                  kind: "csv",
-                  status: "failed",
-                  accepted: 0,
-                  rejected: 0,
-                  duplicates: 0,
-                  error: "Queue unavailable",
-                },
-              ]
+          url.includes("/jobs?")
+            ? {
+                items: [
+                  {
+                    id: "failed-id",
+                    kind: "csv",
+                    status: "failed",
+                    accepted: 0,
+                    rejected: 0,
+                    duplicates: 0,
+                    error: "Queue unavailable",
+                  },
+                ],
+                total: 1,
+              }
             : { items: [], total: 0, page: 1, page_size: 10 },
       };
     }),
@@ -180,7 +310,7 @@ test("empty state, upload and provider error with explicit retry", async () => {
         ok: true,
         json: async () =>
           url.includes("/jobs")
-            ? []
+            ? { items: [], total: 0 }
             : { items: [], total: 0, page: 1, page_size: 10 },
       };
     }),
@@ -229,17 +359,20 @@ test("shows running job counts and saves explicit human review", async () => {
       return {
         ok: true,
         json: async () =>
-          url.endsWith("/jobs")
-            ? [
-                {
-                  id: "job-1",
-                  kind: "csv",
-                  status: "running",
-                  accepted: 2,
-                  rejected: 1,
-                  duplicates: 0,
-                },
-              ]
+          url.includes("/jobs?")
+            ? {
+                items: [
+                  {
+                    id: "job-1",
+                    kind: "csv",
+                    status: "running",
+                    accepted: 2,
+                    rejected: 1,
+                    duplicates: 0,
+                  },
+                ],
+                total: 1,
+              }
             : url.endsWith("/tickets/1")
               ? ticket
               : { items: [ticket], total: 1, page: 1, page_size: 10 },

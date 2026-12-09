@@ -152,6 +152,23 @@ td p {
 .table-wrap {
   overflow-x: auto;
 }
+.latest-job {
+  background: #e6f2ec;
+}
+.job-report {
+  margin-top: 20px;
+  padding: 20px;
+  background: #f4f7f5;
+  border-radius: 8px;
+}
+td strong {
+  display: block;
+  max-width: 260px;
+  overflow-wrap: anywhere;
+}
+td code {
+  overflow-wrap: anywhere;
+}
 td button {
   background: white;
   color: #166957;
