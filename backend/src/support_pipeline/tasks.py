@@ -37,6 +37,7 @@ def publish(job):
 @celery.task(bind=True, max_retries=2)
 def process(self, job_id):
     started = time.monotonic()
+    attempt_id = None
     # A row lock serializes redeliveries. All effects and completion commit together.
     try:
         with Session.begin() as session:
@@ -44,10 +45,14 @@ def process(self, job_id):
             if not job or job.status in ("completed", "failed"):
                 return
             job.status = "running"
-            session.add(Attempt(job_id=job_id, status="running"))
+            attempt = Attempt(job_id=job_id, status="running")
+            session.add(attempt)
+            session.flush()
+            attempt_id = attempt.id
         with Session.begin() as session:
             job = session.scalar(select(Job).where(Job.id == job_id).with_for_update())
-            if job.status == "completed":
+            if job.status in ("completed", "failed"):
+                session.get(Attempt, attempt_id).status = "skipped"
                 return
             if job.kind == "analysis":
                 ticket = session.get(Ticket, job.payload["ticket_id"])
@@ -97,9 +102,7 @@ def process(self, job_id):
                         job.duplicates += 1
             job.status = "completed"
             job.error = None
-            attempt = session.scalars(
-                select(Attempt).where(Attempt.job_id == job.id).order_by(Attempt.id.desc())
-            ).first()
+            attempt = session.get(Attempt, attempt_id)
             attempt.status = "completed"
             attempt.elapsed_ms = int((time.monotonic() - started) * 1000)
     except Exception as exc:
@@ -109,7 +112,7 @@ def process(self, job_id):
         retry = transient and self.request.retries < 2
         with Session.begin() as session:
             job = session.scalar(select(Job).where(Job.id == job_id).with_for_update())
-            if job.status == "completed":
+            if job.status in ("completed", "failed"):
                 return
             job.status = "queued" if retry else "failed"
             job.error = (
@@ -117,9 +120,7 @@ def process(self, job_id):
                 if transient
                 else "Processing failed: invalid or unavailable provider response"
             )
-            attempt = session.scalars(
-                select(Attempt).where(Attempt.job_id == job_id).order_by(Attempt.id.desc())
-            ).first()
+            attempt = session.get(Attempt, attempt_id) if attempt_id is not None else None
             if attempt:
                 attempt.status = "failed"
                 attempt.elapsed_ms = int((time.monotonic() - started) * 1000)

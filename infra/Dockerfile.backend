@@ -1,5 +1,7 @@
-FROM python:3.13-slim
+FROM python:3.13-slim@sha256:168d3a5d10f2152f8e8d77b6843ac82c22a846cfefeef7afdf9aa630404e82a7
 WORKDIR /app
+COPY backend/requirements.lock backend/pyproject.toml ./
+RUN pip install --no-cache-dir -r requirements.lock
 COPY backend/ .
-RUN pip install --no-cache-dir '.[test]'
+RUN pip install --no-deps --no-build-isolation .
 CMD ["uvicorn", "support_pipeline.api:app", "--host", "0.0.0.0", "--port", "8000"]

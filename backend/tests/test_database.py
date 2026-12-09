@@ -70,7 +70,7 @@ def test_model_failure_preserves_original(monkeypatch):
 
     monkeypatch.setattr(Ollama, "suggest", fail)
     with Session.begin() as session:
-        parent = Job(kind="csv", payload={})
+        parent = Job(kind="csv", payload={}, status="completed")
         session.add(parent)
         session.flush()
         ticket = Ticket(
@@ -89,3 +89,24 @@ def test_model_failure_preserves_original(monkeypatch):
     detail = client.get(f"/api/v1/tickets/{ticket.id}").json()
     assert detail["body"] == "Unchanged synthetic data"
     assert detail["suggestions"][0]["status"] == "failed"
+
+
+def test_concurrent_delivery_has_one_committed_effect():
+    from concurrent.futures import ThreadPoolExecutor
+
+    token = str(uuid.uuid4())
+    with Session.begin() as session:
+        job = Job(
+            kind="csv", payload={"rows": [{"external_id": token, "title": "Concurrent", "body": "Synthetic"}]}
+        )
+        session.add(job)
+        session.flush()
+    with ThreadPoolExecutor(max_workers=4) as pool:
+        list(pool.map(lambda _: process.run(job.id), range(4)))
+    response = client.get("/api/v1/jobs/" + job.id).json()
+    assert response["accepted"] == 1 and response["status"] == "completed"
+    assert all(a["status"] in ("completed", "skipped") for a in response["attempts"])
+    with Session() as session:
+        assert (
+            session.scalar(select(func.count()).select_from(Ticket).where(Ticket.external_id == token)) == 1
+        )

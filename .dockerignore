@@ -3,3 +3,8 @@ frontend/node_modules
 frontend/dist
 **/__pycache__
 .env
+backend/build
+backend/dist
+backend/.pytest_cache
+backend/.ruff_cache
+backend/src/*.egg-info

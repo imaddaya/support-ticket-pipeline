@@ -1,7 +1,7 @@
 name: support-ticket-pipeline
 services:
   db:
-    image: postgres:17
+    image: postgres:17@sha256:a426e44bac0b759c95894d68e1a0ac03ecc20b619f498a91aae373bf06d8508d
     environment:
       POSTGRES_USER: pipeline
       POSTGRES_PASSWORD: demo
@@ -13,9 +13,9 @@ services:
       timeout: 3s
       retries: 20
   redis:
-    image: redis:7-alpine
+    image: redis:7-alpine@sha256:e7723ff73d963f5cc6d9c4643ea3d989527a402a319239054e9472a7fb9219a2
   ollama:
-    image: ollama/ollama:latest
+    image: alpine/ollama@sha256:c42df91bffe26786b94bbe28a88e8c533f1d64da90773bbcee5c1d61a5f1b088
     volumes: ["models:/root/.ollama"]
   migrate:
     build:
