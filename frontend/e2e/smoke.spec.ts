@@ -1,6 +1,22 @@
 import { expect, test } from "@playwright/test";
 import { execFileSync } from "node:child_process";
 
+test("guide navigation opens the workspace and the sample link downloads a CSV", async ({
+  page,
+}) => {
+  await page.goto("/");
+  await page.getByRole("link", { name: "Open review workspace" }).click();
+  await expect(page).toHaveURL(/#review$/);
+  await expect(
+    page.getByRole("heading", { name: "Review workspace", exact: true }),
+  ).toBeInViewport();
+  const downloadPromise = page.waitForEvent("download");
+  await page.getByRole("link", { name: /Download sample CSV/ }).click();
+  const download = await downloadPromise;
+  expect(download.suggestedFilename()).toBe("tickets.csv");
+  expect(await download.path()).toBeTruthy();
+});
+
 test("sample import gives a readable result, ten-row history and rejection report", async ({
   page,
 }) => {
@@ -18,7 +34,7 @@ test("sample import gives a readable result, ten-row history and rejection repor
   expect(await page.locator("tbody tr").count()).toBeLessThanOrEqual(10);
   await page
     .locator("tr.latest-job")
-    .getByRole("button", { name: "Report" })
+    .getByRole("button", { name: "View result" })
     .click();
   await expect(page.getByText(/Row 7:/)).toBeVisible();
   await expect(page.getByText(/Row 8:/)).toBeVisible();

@@ -32,6 +32,12 @@ type Ticket = {
 };
 type Page = { items: Ticket[]; total: number; page: number; page_size: number };
 const categories = ["billing", "account", "technical", "other"];
+const sourceLabel = (source: string) =>
+  source === "synthetic-csv"
+    ? "Synthetic CSV"
+    : source === "jsonplaceholder-demo"
+      ? "External demo"
+      : source;
 export async function api(path: string, init?: RequestInit) {
   const response = await fetch("/api/v1" + path, init);
   const body = await response.json();
@@ -219,17 +225,108 @@ export default function App() {
   }, [suggestion?.id]);
   return (
     <main>
-      <header>
-        <div>
-          <span className="eyebrow">IMADEDDINE DAYEH · PORTFOLIO LAB</span>
+      <div className="topbar">
+        <a className="wordmark" href="#top" aria-label="Back to top">
+          <span className="brand-symbol" aria-hidden="true">
+            s<span>p</span>
+          </span>
+          support<span className="wordmark-divider">/</span>pipeline
+        </a>
+        <nav aria-label="Workspace sections">
+          <a href="#import">Import</a>
+          <a href="#activity">Activity</a>
+          <a href="#review">Review</a>
+        </nav>
+        <span className="workspace-badge">Local workspace</span>
+      </div>
+      <header className="hero" id="top">
+        <div className="hero-copy">
+          <span className="eyebrow">LESS ADMIN. MORE CLARITY.</span>
           <h1>Support Ticket Pipeline</h1>
-          <p>Synthetic tickets. Real processing. Human review.</p>
+          <p>
+            A calmer place to turn incoming tickets into clear, reviewed
+            suggestions.
+          </p>
+          <div className="hero-actions">
+            <a
+              className="primary-link"
+              href={
+                data.total || q || source || category ? "#review" : "#import"
+              }
+            >
+              {data.total || q || source || category
+                ? "Open review workspace"
+                : "Import your first CSV"}
+              <span aria-hidden="true"> ↗</span>
+            </a>
+            <span>Original text stays intact. You make the final call.</span>
+          </div>
         </div>
-        <span className="badge">LOCAL DEMO</span>
+        <div className="workspace-summary" aria-label="Workspace summary">
+          <span className="eyebrow">YOUR WORKSPACE</span>
+          <div>
+            <strong>{loading ? "—" : data.total}</strong>
+            <span>
+              {q || source || category
+                ? "matching tickets"
+                : "tickets to explore"}
+            </span>
+          </div>
+          <div>
+            <strong>{loading ? "—" : jobTotal}</strong>
+            <span>recorded tasks</span>
+          </div>
+          <p>Synthetic data · human review</p>
+        </div>
       </header>
-      <aside className="notice">
-        Original ticket content is preserved. AI suggestions are labelled and
-        require human review. No customer replies are sent.
+      <aside
+        className="walkthrough"
+        aria-label="What to click and what happens"
+      >
+        <div className="walkthrough-intro">
+          <span className="eyebrow">A SIMPLE FIRST TEST</span>
+          <h2>Three steps. A clear outcome.</h2>
+          <p>
+            {data.total
+              ? "Sample tickets are ready. You can start at step 2."
+              : q || source || category
+                ? "No matching tickets? Clear the filters in Review."
+                : "Start by importing the supplied sample CSV."}
+          </p>
+        </div>
+        <ol>
+          <li>
+            <span className="guide-number">1</span>
+            <div>
+              <strong>Import CSV</strong>
+              <p>
+                Choose tickets.csv, then import. See a result with new,
+                already-saved and invalid rows—so you know what entered the
+                system.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span className="guide-number">2</span>
+            <div>
+              <strong>Open a ticket → request AI</strong>
+              <p>
+                Click a ticket title in Review, then Request AI suggestion.
+                Watch the progress message become a category and summary.
+              </p>
+            </div>
+          </li>
+          <li>
+            <span className="guide-number">3</span>
+            <div>
+              <strong>Save human review</strong>
+              <p>
+                Accept or edit the suggestion, then save. Your correction is
+                stored separately because the original must stay unchanged.
+              </p>
+            </div>
+          </li>
+        </ol>
       </aside>
       {error && (
         <div role="alert" className="error">
@@ -239,227 +336,277 @@ export default function App() {
           </button>
         </div>
       )}
-      <section>
-        <h2>01 / Import tickets</h2>
-        <div className="import-grid">
-          <form
-            onSubmit={(e) => {
-              e.preventDefault();
-              void act(async () => {
-                if (!file) throw Error("Choose a CSV file");
-                const body = new FormData();
-                body.append("file", file);
-                await startJob("/imports/csv", file.name, {
-                  method: "POST",
-                  body,
-                });
-              });
-            }}
-          >
-            <label htmlFor="csv">
-              Synthetic CSV · UTF-8, up to 1 MB / 500 rows
-            </label>
-            <input
-              id="csv"
-              type="file"
-              accept=".csv"
-              onChange={(e) => setFile(e.target.files?.[0] || null)}
-            />
-            <button disabled={busy || !file}>
-              {busy ? "Submitting…" : "Import CSV"}
-            </button>
-            <p className="meta">
-              Choose a CSV, then click Import CSV once. The result appears
-              below. Importing the same file again does not create duplicate
-              tickets.
-            </p>
-          </form>
-          <div>
-            <h3>Try the external adapter</h3>
-            <p>
-              Import 10 fake posts from JSONPlaceholder, labelled as demo
-              tickets.
-            </p>
-            <button
-              disabled={busy}
-              onClick={() =>
-                void act(() =>
-                  startJob("/imports/demo", "JSONPlaceholder demo import", {
+      <div className="operations-grid">
+        <section id="import" className="import-section">
+          <div className="section-heading">
+            <span className="step-badge">01</span>
+            <div>
+              <span className="eyebrow">BRING YOUR DATA</span>
+              <h2>Import tickets</h2>
+            </div>
+          </div>
+          <p className="section-description">
+            Add a CSV. We check every row and keep duplicate tickets out.
+          </p>
+          <a className="sample-link" href="/tickets.csv" download="tickets.csv">
+            ↓ Download sample CSV
+          </a>
+          <div className="import-grid">
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void act(async () => {
+                  if (!file) throw Error("Choose a CSV file");
+                  const body = new FormData();
+                  body.append("file", file);
+                  await startJob("/imports/csv", file.name, {
                     method: "POST",
-                    headers: { "Content-Type": "application/json" },
-                    body: JSON.stringify({ limit: 10 }),
-                  }),
-                )
-              }
+                    body,
+                  });
+                });
+              }}
             >
-              Import demo posts
-            </button>
-          </div>
-        </div>
-        {feedback && (
-          <div
-            className={feedback.status === "failed" ? "error" : "notice"}
-            role="status"
-          >
-            <strong>{feedback.label}</strong>:{" "}
-            {feedback.status === "completed"
-              ? "Finished"
-              : feedback.status === "failed"
-                ? "Failed"
-                : feedback.status === "running"
-                  ? "Processing…"
-                  : "Queued — waiting for the worker…"}
-            {feedback.status === "completed" && (
-              <p>
-                {feedback.kind === "analysis"
-                  ? "Your AI suggestion is ready in the selected ticket."
-                  : `${feedback.accepted} new tickets · ${feedback.duplicates} already saved · ${feedback.rejected} invalid rows. Open a ticket in section 03 below.`}
+              <label htmlFor="csv" className="file-label">
+                Synthetic CSV · UTF-8, up to 1 MB / 500 rows
+              </label>
+              <input
+                id="csv"
+                type="file"
+                accept=".csv"
+                aria-describedby="csv-help"
+                onChange={(e) => setFile(e.target.files?.[0] || null)}
+              />
+              <button disabled={busy || !file}>
+                {busy ? "Submitting…" : "Import CSV"}
+              </button>
+              <p className="meta" id="csv-help">
+                Choose a CSV, then click Import CSV once. The result appears
+                below. Importing the same file again does not create duplicate
+                tickets.
               </p>
-            )}
-            {feedback.error && <p>{feedback.error}</p>}
+            </form>
+            <div className="external-import">
+              <span className="eyebrow">OPTIONAL · NEEDS INTERNET</span>
+              <h3>Explore external demo data</h3>
+              <p>
+                Import 10 fake posts from JSONPlaceholder, labelled as demo
+                tickets.
+              </p>
+              <button
+                disabled={busy}
+                onClick={() =>
+                  void act(() =>
+                    startJob("/imports/demo", "JSONPlaceholder demo import", {
+                      method: "POST",
+                      headers: { "Content-Type": "application/json" },
+                      body: JSON.stringify({ limit: 10 }),
+                    }),
+                  )
+                }
+              >
+                Import demo posts
+              </button>
+              <p className="meta">
+                Adds fake posts as labelled tickets. A connection failure
+                appears in the result; CSV and local AI are independent.
+              </p>
+            </div>
           </div>
-        )}
-      </section>
-      <section>
-        <h2>
-          02 / Processing jobs{" "}
-          <small>10 per page · updates automatically</small>
-        </h2>
-        {loading ? (
-          <p role="status">Loading jobs…</p>
-        ) : jobs.length === 0 ? (
-          <p>No jobs yet. Import your first tickets above.</p>
-        ) : (
-          <div className="table-wrap">
-            <table>
-              <thead>
-                <tr>
-                  <th>Task / file</th>
-                  <th>Status</th>
-                  <th>New tickets</th>
-                  <th>Invalid rows</th>
-                  <th>Already saved</th>
-                  <th>Actions</th>
-                </tr>
-              </thead>
-              <tbody>
-                {jobs.map((j) => (
-                  <tr
-                    key={j.id}
-                    className={feedback?.id === j.id ? "latest-job" : ""}
-                  >
-                    <td>
-                      <strong>
-                        {j.label ||
-                          (j.kind === "csv"
-                            ? "CSV import"
-                            : j.kind === "analysis"
-                              ? "AI suggestion"
-                              : "Demo import")}
-                      </strong>
-                      <div className="meta">
-                        {j.created_at
-                          ? new Date(j.created_at).toLocaleString()
-                          : ""}
-                      </div>
-                      <details>
-                        <summary>Job ID</summary>
-                        <code>{j.id}</code>
-                      </details>
-                    </td>
-                    <td>
-                      <span className={"status " + j.status}>{j.status}</span>
-                      {j.error && <p>{j.error}</p>}
-                    </td>
-                    <td>{j.kind === "analysis" ? "—" : j.accepted}</td>
-                    <td>{j.kind === "analysis" ? "—" : j.rejected}</td>
-                    <td>{j.kind === "analysis" ? "—" : j.duplicates}</td>
-                    <td>
-                      <button
-                        disabled={busy}
-                        onClick={() =>
-                          void act(async () =>
-                            setReport(await api("/jobs/" + j.id)),
-                          )
-                        }
-                      >
-                        Report
-                      </button>
-                      {j.status === "failed" && (
+          {feedback && (
+            <div
+              className={feedback.status === "failed" ? "error" : "notice"}
+              role="status"
+            >
+              <strong>{feedback.label}</strong>:{" "}
+              {feedback.status === "completed"
+                ? "Finished"
+                : feedback.status === "failed"
+                  ? "Failed"
+                  : feedback.status === "running"
+                    ? "Processing…"
+                    : "Queued — waiting for the worker…"}
+              {feedback.status === "completed" && (
+                <p>
+                  {feedback.kind === "analysis"
+                    ? "Your AI suggestion is ready in the selected ticket."
+                    : `${feedback.accepted} new tickets · ${feedback.duplicates} already saved · ${feedback.rejected} invalid rows. Open a ticket in section 03 below.`}
+                </p>
+              )}
+              {feedback.error && <p>{feedback.error}</p>}
+            </div>
+          )}
+        </section>
+        <section id="activity" className="activity-section">
+          <div className="section-heading">
+            <span className="step-badge">02</span>
+            <div>
+              <span className="eyebrow">FOLLOW THE PROGRESS</span>
+              <h2>Processing jobs</h2>
+            </div>
+            <span className="section-tag">10 per page</span>
+          </div>
+          <p className="section-description">
+            Updates automatically. View result explains the outcome. Retry job
+            tries a failed task again—use it after the connection or model is
+            restored.
+          </p>
+          {loading ? (
+            <p role="status">Loading jobs…</p>
+          ) : jobs.length === 0 ? (
+            <p>No jobs yet. Import your first tickets above.</p>
+          ) : (
+            <div className="table-wrap">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Task / file</th>
+                    <th>Status</th>
+                    <th>New tickets</th>
+                    <th>Invalid rows</th>
+                    <th>Already saved</th>
+                    <th>Actions</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {jobs.map((j) => (
+                    <tr
+                      key={j.id}
+                      data-kind={j.kind}
+                      className={feedback?.id === j.id ? "latest-job" : ""}
+                    >
+                      <td>
+                        <strong>
+                          {j.label ||
+                            (j.kind === "csv"
+                              ? "CSV import"
+                              : j.kind === "analysis"
+                                ? "AI suggestion"
+                                : "Demo import")}
+                        </strong>
+                        <div className="meta">
+                          {j.created_at
+                            ? new Date(j.created_at).toLocaleString()
+                            : ""}
+                        </div>
+                      </td>
+                      <td>
+                        <span className={"status " + j.status}>{j.status}</span>
+                        {j.error && <p>{j.error}</p>}
+                      </td>
+                      <td data-label="New tickets">
+                        {j.kind === "analysis" ? "—" : j.accepted}
+                      </td>
+                      <td data-label="Invalid rows">
+                        {j.kind === "analysis" ? "—" : j.rejected}
+                      </td>
+                      <td data-label="Already saved">
+                        {j.kind === "analysis" ? "—" : j.duplicates}
+                      </td>
+                      <td>
                         <button
                           disabled={busy}
                           onClick={() =>
-                            void act(() =>
-                              startJob(
-                                "/jobs/" + j.id + "/retry",
-                                j.label || "Retried task",
-                                {
-                                  method: "POST",
-                                },
-                              ),
+                            void act(async () =>
+                              setReport(await api("/jobs/" + j.id)),
                             )
                           }
                         >
-                          Retry job
+                          View result
                         </button>
-                      )}
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-          </div>
-        )}
-        <nav aria-label="Job pages">
-          <button
-            disabled={jobPage === 1 || busy}
-            onClick={() => setJobPage(jobPage - 1)}
-          >
-            Previous jobs
-          </button>
-          <span>
-            Page {jobPage} of {Math.max(1, Math.ceil(jobTotal / 10))} ·{" "}
-            {jobTotal} jobs
-          </span>
-          <button
-            disabled={jobPage * 10 >= jobTotal || busy}
-            onClick={() => setJobPage(jobPage + 1)}
-          >
-            Next jobs
-          </button>
-        </nav>
-        {report && (
-          <div className="job-report" ref={reportContainer}>
-            <h3>Import / task result: {report.label || report.kind}</h3>
-            <p>
-              Status: <strong>{report.status}</strong>
-              {report.kind !== "analysis" && (
-                <>
-                  {" "}
-                  · {report.accepted} new · {report.duplicates} already saved ·{" "}
-                  {report.rejected} invalid
-                </>
-              )}
+                        {j.status === "failed" && (
+                          <button
+                            disabled={busy}
+                            onClick={() =>
+                              void act(() =>
+                                startJob(
+                                  "/jobs/" + j.id + "/retry",
+                                  j.label || "Retried task",
+                                  {
+                                    method: "POST",
+                                  },
+                                ),
+                              )
+                            }
+                          >
+                            Retry job
+                          </button>
+                        )}
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          )}
+          {jobTotal > 10 ? (
+            <nav aria-label="Job pages">
+              <button
+                disabled={jobPage === 1 || busy}
+                onClick={() => setJobPage(jobPage - 1)}
+              >
+                Previous jobs
+              </button>
+              <span>
+                Page {jobPage} of {Math.max(1, Math.ceil(jobTotal / 10))} ·{" "}
+                {jobTotal} jobs
+              </span>
+              <button
+                disabled={jobPage * 10 >= jobTotal || busy}
+                onClick={() => setJobPage(jobPage + 1)}
+              >
+                Next jobs
+              </button>
+            </nav>
+          ) : (
+            <p className="pagination-note">
+              {jobTotal
+                ? `Showing all ${jobTotal} tasks`
+                : "Your first import will appear here."}
             </p>
-            {report.error && <p className="error">{report.error}</p>}
-            {report.invalid_rows?.map((row) => (
-              <p key={row.row_number}>
-                Row {row.row_number}: {row.error}
+          )}
+          {report && (
+            <div className="job-report" ref={reportContainer}>
+              <h3>Import / task result: {report.label || report.kind}</h3>
+              <p>
+                Status: <strong>{report.status}</strong>
+                {report.kind !== "analysis" && (
+                  <>
+                    {" "}
+                    · {report.accepted} new · {report.duplicates} already saved
+                    · {report.rejected} invalid
+                  </>
+                )}
               </p>
-            ))}
-            <details>
-              <summary>Technical details</summary>
-              <pre>{JSON.stringify(report, null, 2)}</pre>
-            </details>
-            <button onClick={() => setReport(null)}>Close report</button>
+              {report.error && <p className="error">{report.error}</p>}
+              {report.invalid_rows?.map((row) => (
+                <p key={row.row_number}>
+                  Row {row.row_number}: {row.error}
+                </p>
+              ))}
+              <details>
+                <summary>Technical details</summary>
+                <pre>{JSON.stringify(report, null, 2)}</pre>
+              </details>
+              <button onClick={() => setReport(null)}>Close report</button>
+            </div>
+          )}
+        </section>
+      </div>
+      <section id="review" className="review-section">
+        <div className="section-heading">
+          <span className="step-badge">03</span>
+          <div>
+            <span className="eyebrow">YOU MAKE THE FINAL CALL</span>
+            <h2>Review workspace</h2>
           </div>
-        )}
-      </section>
-      <section>
-        <h2>
-          03 / Review workspace{" "}
-          <small>{data.total} tickets · 10 per page</small>
-        </h2>
+          <span className="section-tag">
+            {data.total} tickets · 10 per page
+          </span>
+        </div>
+        <p className="section-description">
+          Click a ticket title to open its original text. Ask for an AI
+          suggestion, then confirm or correct it before saving.
+        </p>
         <div className="filters">
           <label>
             Search
@@ -482,8 +629,10 @@ export default function App() {
               }}
             >
               <option value="">All sources</option>
-              <option>synthetic-csv</option>
-              <option>jsonplaceholder-demo</option>
+              <option value="synthetic-csv">CSV tickets</option>
+              <option value="jsonplaceholder-demo">
+                External demo tickets
+              </option>
             </select>
           </label>
           <label>
@@ -502,6 +651,24 @@ export default function App() {
             </select>
           </label>
         </div>
+        {(q || source || category) && (
+          <div className="filter-feedback">
+            <span>
+              Filters change the list; they do not change or delete tickets.
+            </span>
+            <button
+              className="quiet-button"
+              onClick={() => {
+                setQ("");
+                setSource("");
+                setCategory("");
+                setPage(1);
+              }}
+            >
+              Clear filters
+            </button>
+          </div>
+        )}
         <div className="workspace">
           <div>
             <ul className="tickets">
@@ -512,39 +679,59 @@ export default function App() {
                     disabled={busy}
                     onClick={() => void selectTicket(t.id)}
                   >
-                    <strong>{t.title}</strong>
-                    <span>
-                      {t.source} · #{t.id}
+                    <span className="ticket-initial" aria-hidden="true">
+                      {t.title.charAt(0)}
+                    </span>
+                    <span className="ticket-copy">
+                      <strong>{t.title}</strong>
+                      <span>
+                        {sourceLabel(t.source)} · #{t.id}
+                      </span>
+                    </span>
+                    <span className="ticket-arrow" aria-hidden="true">
+                      ↗
                     </span>
                   </button>
                 </li>
               ))}
             </ul>
             {!loading && !data.items.length && <p>No matching tickets.</p>}
-            <nav aria-label="Ticket pages">
-              <button
-                disabled={page === 1 || busy}
-                onClick={() => setPage(page - 1)}
-              >
-                Previous
-              </button>
-              <span>
-                Page {page} of {Math.max(1, Math.ceil(data.total / 10))}
-              </span>
-              <button
-                disabled={page * 10 >= data.total || busy}
-                onClick={() => setPage(page + 1)}
-              >
-                Next
-              </button>
-            </nav>
+            {data.total > 10 ? (
+              <nav aria-label="Ticket pages">
+                <button
+                  disabled={page === 1 || busy}
+                  onClick={() => setPage(page - 1)}
+                >
+                  Previous
+                </button>
+                <span>
+                  Page {page} of {Math.max(1, Math.ceil(data.total / 10))}
+                </span>
+                <button
+                  disabled={page * 10 >= data.total || busy}
+                  onClick={() => setPage(page + 1)}
+                >
+                  Next
+                </button>
+              </nav>
+            ) : (
+              <p className="pagination-note">
+                {data.total
+                  ? `Showing all ${data.total} tickets`
+                  : "Try a different search or clear the filters."}
+              </p>
+            )}
           </div>
           {selected ? (
-            <article>
-              <h3>Original ticket</h3>
+            <article className="ticket-detail">
+              <div className="detail-heading">
+                <h3>Original ticket</h3>
+                <span className="section-tag">Preserved source</span>
+              </div>
               <h4>{selected.title}</h4>
               <p className="original">{selected.body}</p>
               <button
+                aria-describedby="ai-help"
                 disabled={busy || !!selected.analysis_job}
                 onClick={() =>
                   void act(() =>
@@ -562,14 +749,18 @@ export default function App() {
                   ? "Generating AI suggestion…"
                   : "Request AI suggestion"}
               </button>
+              <p className="meta" id="ai-help">
+                Click to ask the local model for a category and short summary. A
+                progress message appears here first; no customer reply is sent.
+              </p>
               {selected.analysis_job && (
                 <p role="status" className="notice">
                   AI{" "}
                   {selected.analysis_job.status === "running"
                     ? "is reading this ticket and generating a suggestion"
                     : "request is queued"}
-                  . This can take up to two minutes. The result will appear here
-                  automatically.
+                  . Usually this takes a few seconds; model startup and retries
+                  can take longer. The result will appear here automatically.
                 </p>
               )}
               {!selected.analysis_job &&
@@ -596,9 +787,12 @@ export default function App() {
                   </p>
                   {suggestion.status === "succeeded" ? (
                     <>
-                      <p>
-                        <b>{suggestion.category}</b> — {suggestion.summary}
-                      </p>
+                      <div className="suggestion-result">
+                        <span className="category-label">
+                          {suggestion.category}
+                        </span>
+                        <p>{suggestion.summary}</p>
+                      </div>
                       <form
                         onSubmit={(e) => {
                           e.preventDefault();
@@ -634,7 +828,20 @@ export default function App() {
                             onChange={(e) => setSummary(e.target.value)}
                           />
                         </label>
-                        <button disabled={busy}>Save human review</button>
+                        <p className="meta">
+                          Confirm the suggestion as-is or change the fields.
+                          Save human review stores your decision without
+                          rewriting the ticket or AI output.
+                        </p>
+                        <button
+                          disabled={
+                            busy ||
+                            (suggestion.review_category === reviewCategory &&
+                              suggestion.review_summary === summary)
+                          }
+                        >
+                          Save human review
+                        </button>
                         {suggestion.review_category && (
                           <span role="status">
                             {suggestion.review_category === reviewCategory &&
@@ -661,13 +868,25 @@ export default function App() {
             </article>
           ) : (
             <article className="empty">
-              Select a ticket to inspect its original text and AI suggestion.
+              <span className="empty-symbol" aria-hidden="true">
+                ↗
+              </span>
+              <span className="eyebrow">START WITH A TICKET</span>
+              <h3>One ticket. A clearer next step.</h3>
+              <p>
+                Click a title in the list to see the original message and the AI
+                review controls.
+              </p>
+              <p className="meta">
+                Nothing is sent to a customer. You stay in control.
+              </p>
             </article>
           )}
         </div>
       </section>
       <footer>
-        Built by Imadeddine Dayeh · FastAPI / PostgreSQL / Celery / React
+        <span>Support Ticket Pipeline</span>
+        <span>Built by Imadeddine Dayeh · Synthetic portfolio demo</span>
       </footer>
     </main>
   );

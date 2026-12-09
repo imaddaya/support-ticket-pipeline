@@ -1,0 +1,8 @@
+external_id,title,body
+SYN-001,Charged twice for my subscription,My synthetic account shows two charges for November. Please check the invoice.
+SYN-002,Password reset link expired,The reset email link expires before I can sign in to this demo account.
+SYN-003,Dashboard fails to load,The demo dashboard spins forever after I select the reports tab.
+SYN-004,Export feature request,Could the synthetic reports include a CSV download?
+SYN-001,Duplicate charge report,This row deliberately repeats an external ID.
+SYN-005,,Missing title is deliberately invalid.
+SYN-006,Empty body,

@@ -10,6 +10,99 @@ import {
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 
+test("clear filters restores tickets and single-page navigation is not rendered", async () => {
+  const ticket = {
+    id: 1,
+    title: "Example ticket",
+    body: "Synthetic",
+    source: "synthetic-csv",
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      const parsed = new URL(url, "http://test");
+      return {
+        ok: true,
+        json: async () =>
+          parsed.pathname.endsWith("/jobs")
+            ? { items: [], total: 0 }
+            : parsed.searchParams.get("q")
+              ? { items: [], total: 0 }
+              : { items: [ticket], total: 1 },
+      };
+    }),
+  );
+  render(<App />);
+  await screen.findByRole("button", { name: /Example ticket/ });
+  expect(screen.queryByRole("navigation", { name: "Job pages" })).toBeNull();
+  expect(screen.queryByRole("navigation", { name: "Ticket pages" })).toBeNull();
+  fireEvent.change(screen.getByLabelText("Search"), {
+    target: { value: "missing" },
+  });
+  await screen.findByText("No matching tickets.");
+  await userEvent
+    .setup()
+    .click(screen.getByRole("button", { name: "Clear filters" }));
+  await screen.findByRole("button", { name: /Example ticket/ });
+  expect(screen.queryByRole("button", { name: "Clear filters" })).toBeNull();
+});
+
+test("saving an unchanged reviewed suggestion is disabled until a field changes", async () => {
+  const suggestion = {
+    id: 8,
+    category: "billing",
+    summary: "Original AI result",
+    status: "succeeded",
+    provider: "ollama",
+    model: "local",
+    review_category: "billing",
+    review_summary: "Reviewed result",
+  };
+  const ticket = {
+    id: 1,
+    title: "Reviewed ticket",
+    body: "Synthetic",
+    source: "synthetic-csv",
+    suggestions: [suggestion],
+  };
+  let saves = 0;
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/review")) {
+        saves++;
+        const body = JSON.parse(init!.body as string);
+        suggestion.review_category = body.category;
+        suggestion.review_summary = body.summary;
+        return { ok: true, json: async () => suggestion };
+      }
+      return {
+        ok: true,
+        json: async () =>
+          url.includes("/jobs?")
+            ? { items: [], total: 0 }
+            : url.endsWith("/tickets/1")
+              ? ticket
+              : { items: [ticket], total: 1 },
+      };
+    }),
+  );
+  render(<App />);
+  const user = userEvent.setup();
+  await user.click(
+    await screen.findByRole("button", { name: /Reviewed ticket/ }),
+  );
+  const save = screen.getByRole("button", {
+    name: "Save human review",
+  }) as HTMLButtonElement;
+  expect(save.disabled).toBe(true);
+  await user.type(screen.getByLabelText("Reviewed summary"), " updated");
+  expect(save.disabled).toBe(false);
+  await user.click(save);
+  await waitFor(() => expect(saves).toBe(1));
+  await waitFor(() => expect(save.disabled).toBe(true));
+});
+
 test("jobs show ten rows per page with filenames and working navigation", async () => {
   vi.stubGlobal(
     "fetch",
@@ -33,12 +126,16 @@ test("jobs show ten rows per page with filenames and working navigation", async 
   );
   render(<App />);
   await screen.findByText("upload-0.csv");
-  expect(screen.getAllByRole("button", { name: "Report" })).toHaveLength(10);
+  expect(screen.getAllByRole("button", { name: "View result" })).toHaveLength(
+    10,
+  );
   await userEvent
     .setup()
     .click(screen.getByRole("button", { name: "Next jobs" }));
   await screen.findByText("upload-10.csv");
-  expect(screen.getAllByRole("button", { name: "Report" })).toHaveLength(1);
+  expect(screen.getAllByRole("button", { name: "View result" })).toHaveLength(
+    1,
+  );
   expect(screen.queryByText("upload-0.csv")).toBeNull();
 });
 
