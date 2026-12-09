@@ -1,0 +1,19 @@
+name: explicit live external import
+on: [workflow_dispatch, push]
+jobs:
+  live-external:
+    if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[live-external]')
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker compose -f infra/compose.yaml up -d --build api worker
+      - run: mkdir -p evidence && chmod 777 evidence
+      - name: Real provider import through separate worker (TLS verification enabled)
+        run: docker compose -f infra/compose.yaml run --rm -v "$PWD/evidence:/evidence" api python tests/live_external_check.py
+      - if: always()
+        run: docker compose -f infra/compose.yaml logs --tail 100 worker
+      - if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: live-external-evidence
+          path: evidence/live-external-results.json
