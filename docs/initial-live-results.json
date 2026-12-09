@@ -1,0 +1,156 @@
+{
+  "first_csv": {
+    "id": "b958754e-ce35-4cda-8c4f-e8d4d8602906",
+    "task_id": "4cf392e4-0e8b-4b13-9014-28ec207daf7b",
+    "kind": "csv",
+    "status": "completed",
+    "accepted": 4,
+    "rejected": 2,
+    "duplicates": 1,
+    "error": null,
+    "created_at": "2026-12-09T18:04:01.659962+00:00",
+    "invalid_rows": [
+      {
+        "id": 2,
+        "job_id": "b958754e-ce35-4cda-8c4f-e8d4d8602906",
+        "row_number": 7,
+        "error": "Expected external_id (1\u2013100), title (1\u2013200), body (1\u201310000), no extra columns"
+      },
+      {
+        "id": 3,
+        "job_id": "b958754e-ce35-4cda-8c4f-e8d4d8602906",
+        "row_number": 8,
+        "error": "Expected external_id (1\u2013100), title (1\u2013200), body (1\u201310000), no extra columns"
+      }
+    ],
+    "attempts": [
+      {
+        "id": 3,
+        "job_id": "b958754e-ce35-4cda-8c4f-e8d4d8602906",
+        "status": "completed",
+        "elapsed_ms": 60,
+        "created_at": "2026-12-09T18:04:01.724053+00:00"
+      }
+    ]
+  },
+  "repeat_csv": {
+    "id": "039544df-ccbd-460c-be22-4c1345cb5cd8",
+    "task_id": "d6260403-fe2a-4b38-8c9e-c36184b02acb",
+    "kind": "csv",
+    "status": "completed",
+    "accepted": 0,
+    "rejected": 2,
+    "duplicates": 5,
+    "error": null,
+    "created_at": "2026-12-09T18:04:02.700230+00:00",
+    "invalid_rows": [
+      {
+        "id": 4,
+        "job_id": "039544df-ccbd-460c-be22-4c1345cb5cd8",
+        "row_number": 7,
+        "error": "Expected external_id (1\u2013100), title (1\u2013200), body (1\u201310000), no extra columns"
+      },
+      {
+        "id": 5,
+        "job_id": "039544df-ccbd-460c-be22-4c1345cb5cd8",
+        "row_number": 8,
+        "error": "Expected external_id (1\u2013100), title (1\u2013200), body (1\u201310000), no extra columns"
+      }
+    ],
+    "attempts": [
+      {
+        "id": 4,
+        "job_id": "039544df-ccbd-460c-be22-4c1345cb5cd8",
+        "status": "completed",
+        "elapsed_ms": 15,
+        "created_at": "2026-12-09T18:04:02.706391+00:00"
+      }
+    ]
+  },
+  "live_jsonplaceholder": {
+    "id": "1fb2c94d-885a-46fc-905d-09041221152d",
+    "task_id": "4f7e11c1-18a6-4cda-af32-97bcfea8414c",
+    "kind": "demo",
+    "status": "failed",
+    "accepted": 0,
+    "rejected": 0,
+    "duplicates": 0,
+    "error": "Provider temporarily unavailable",
+    "created_at": "2026-12-09T18:04:03.717943+00:00",
+    "invalid_rows": [],
+    "attempts": [
+      {
+        "id": 5,
+        "job_id": "1fb2c94d-885a-46fc-905d-09041221152d",
+        "status": "failed",
+        "elapsed_ms": 405,
+        "created_at": "2026-12-09T18:04:03.726053+00:00"
+      },
+      {
+        "id": 6,
+        "job_id": "1fb2c94d-885a-46fc-905d-09041221152d",
+        "status": "failed",
+        "elapsed_ms": 197,
+        "created_at": "2026-12-09T18:04:06.138164+00:00"
+      },
+      {
+        "id": 7,
+        "job_id": "1fb2c94d-885a-46fc-905d-09041221152d",
+        "status": "failed",
+        "elapsed_ms": 296,
+        "created_at": "2026-12-09T18:04:10.339270+00:00"
+      }
+    ]
+  },
+  "live_ollama_job": {
+    "id": "5b8c7594-3b39-4646-877a-546e7076f05a",
+    "task_id": "c1433b21-ab19-4c5f-aec6-75f4331a552a",
+    "kind": "analysis",
+    "status": "failed",
+    "accepted": 0,
+    "rejected": 0,
+    "duplicates": 0,
+    "error": "Provider temporarily unavailable",
+    "created_at": "2026-12-09T18:04:10.782744+00:00",
+    "invalid_rows": [],
+    "attempts": [
+      {
+        "id": 8,
+        "job_id": "5b8c7594-3b39-4646-877a-546e7076f05a",
+        "status": "failed",
+        "elapsed_ms": 4022,
+        "created_at": "2026-12-09T18:04:10.788395+00:00"
+      },
+      {
+        "id": 9,
+        "job_id": "5b8c7594-3b39-4646-877a-546e7076f05a",
+        "status": "failed",
+        "elapsed_ms": 4018,
+        "created_at": "2026-12-09T18:04:16.817733+00:00"
+      },
+      {
+        "id": 10,
+        "job_id": "5b8c7594-3b39-4646-877a-546e7076f05a",
+        "status": "failed",
+        "elapsed_ms": 4019,
+        "created_at": "2026-12-09T18:04:24.839779+00:00"
+      }
+    ]
+  },
+  "live_suggestion": {
+    "id": 2,
+    "ticket_id": 4,
+    "job_id": "5b8c7594-3b39-4646-877a-546e7076f05a",
+    "category": null,
+    "summary": null,
+    "provider": "ollama",
+    "model": "qwen2.5:0.5b",
+    "prompt_revision": "1",
+    "status": "failed",
+    "elapsed_ms": 4019,
+    "review_category": null,
+    "review_summary": null,
+    "reviewed_at": null,
+    "created_at": "2026-12-09T18:04:28.859320+00:00"
+  }
+}
