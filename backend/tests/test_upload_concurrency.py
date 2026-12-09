@@ -14,6 +14,7 @@ def test_slow_csv_publication_does_not_block_health(monkeypatch):
     worker_threads = []
 
     def slow_enqueue(kind, payload):
+        assert kind == "csv" and payload["filename"] == "test.csv"
         worker_threads.append(threading.get_ident())
         started.set()
         release.wait(timeout=3)  # Fail safely even if the old blocking handler is restored.

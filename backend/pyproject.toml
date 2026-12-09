@@ -5,6 +5,7 @@ build-backend = "setuptools.build_meta"
 [project]
 name = "support-ticket-pipeline"
 version = "0.1.0"
+readme = "README.md"
 requires-python = ">=3.13"
 dependencies = [
   "fastapi==0.121.1", "uvicorn==0.38.0", "pydantic==2.12.4",

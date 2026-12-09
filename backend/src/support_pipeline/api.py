@@ -30,9 +30,19 @@ async def validation_error(request, exc):
 
 
 def serialize(row):
-    return {
+    result = {
         column.name: getattr(row, column.name) for column in row.__table__.columns if column.name != "payload"
     }
+    if isinstance(row, Job):
+        result["ticket_id"] = row.payload.get("ticket_id")
+        result["label"] = (
+            row.payload.get("filename", "Synthetic tickets CSV")
+            if row.kind == "csv"
+            else "JSONPlaceholder demo import"
+            if row.kind == "demo"
+            else f"AI suggestion · {row.payload.get('title', 'ticket #' + str(row.payload.get('ticket_id')))}"
+        )
+    return result
 
 
 def require(session, model, key):
@@ -83,7 +93,8 @@ async def import_csv(file: Annotated[UploadFile, File()]):
         rows = parse_csv(content)
     except ValueError as exc:
         raise HTTPException(422, str(exc))
-    return await run_in_threadpool(enqueue, "csv", {"rows": rows})
+    filename = (file.filename or "tickets.csv").replace("\\", "/").split("/")[-1][:200]
+    return await run_in_threadpool(enqueue, "csv", {"rows": rows, "filename": filename})
 
 
 class DemoRequest(BaseModel):
@@ -96,11 +107,21 @@ def import_demo(body: DemoRequest):
 
 
 @app.get(prefix + "/jobs")
-def jobs():
+def jobs(page: int = Query(1, ge=1), page_size: int = Query(10, ge=1, le=10)):
     with Session() as session:
-        return [
-            serialize(row) for row in session.scalars(select(Job).order_by(Job.created_at.desc()).limit(50))
-        ]
+        total = session.scalar(select(func.count()).select_from(Job))
+        rows = session.scalars(
+            select(Job)
+            .order_by(Job.created_at.desc(), Job.id.desc())
+            .offset((page - 1) * page_size)
+            .limit(page_size)
+        )
+        return {
+            "items": [serialize(row) for row in rows],
+            "total": total,
+            "page": page,
+            "page_size": page_size,
+        }
 
 
 @app.get(prefix + "/jobs/{job_id}")
@@ -179,8 +200,15 @@ def tickets(
 @app.get(prefix + "/tickets/{ticket_id}")
 def detail(ticket_id: int):
     with Session() as session:
+        active = session.scalars(
+            select(Job)
+            .where(Job.kind == "analysis", Job.status.in_(["queued", "running"]))
+            .order_by(Job.created_at.desc())
+        )
+        active_job = next((j for j in active if j.payload.get("ticket_id") == ticket_id), None)
         return {
             **serialize(require(session, Ticket, ticket_id)),
+            "analysis_job": serialize(active_job) if active_job else None,
             "suggestions": [
                 serialize(s)
                 for s in session.scalars(
@@ -201,7 +229,9 @@ def analyze(ticket_id: int):
         )
         if any(j.payload.get("ticket_id") == ticket_id for j in active):
             raise HTTPException(409, "Analysis already queued or running")
-        job = Job(kind="analysis", payload={"ticket_id": ticket_id}, task_id=identity())
+        job = Job(
+            kind="analysis", payload={"ticket_id": ticket_id, "title": ticket.title}, task_id=identity()
+        )
         session.add(job)
         session.flush()
     return publish_response(job)

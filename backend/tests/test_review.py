@@ -34,6 +34,8 @@ def test_analysis_review_and_filter_contract(monkeypatch):
         session.flush()
     response = client.post(f"/api/v1/tickets/{ticket.id}/analysis")
     assert response.status_code == 202
+    active = client.get(f"/api/v1/tickets/{ticket.id}").json()["analysis_job"]
+    assert active["id"] == response.json()["id"] and active["status"] == "queued"
     assert client.post(f"/api/v1/tickets/{ticket.id}/analysis").status_code == 409
     process.run(response.json()["id"])
     suggestion = client.get(f"/api/v1/tickets/{ticket.id}").json()["suggestions"][0]
