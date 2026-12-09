@@ -1,5 +1,7 @@
 # Clean dashboard acceptance
 
+Frontend polish follow-up: **9 frontend behavior tests and 4 real browser flows passed**, with strict TypeScript, production build and formatting checks. New checks cover sample download, guide navigation, filter reset, omitted single-page controls and disabling unchanged saved reviews. The desktop and mobile screenshots were refreshed after the visual redesign. Backend behavior is unchanged from the 27-test baseline below. See [UI_GUIDE.md](UI_GUIDE.md) for the purpose and expected result of every control.
+
 Verified 9 December 2026 on the running Docker application, after the usability fixes.
 
 | Check | Observed result |
