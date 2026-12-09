@@ -1,0 +1,80 @@
+{
+  "provider_url": "https://jsonplaceholder.typicode.com/posts/{1..5}",
+  "tls_verification": true,
+  "execution": "API publication to Redis, processed by separate Celery worker",
+  "job": {
+    "id": "9c824fff-9baa-49cd-9d49-6b03843a4b47",
+    "task_id": "056f091d-32bb-4977-99f3-7dc670bd3f81",
+    "kind": "demo",
+    "status": "completed",
+    "accepted": 5,
+    "rejected": 0,
+    "duplicates": 0,
+    "error": null,
+    "created_at": "2026-12-09T19:28:48.519310+00:00",
+    "ticket_id": null,
+    "label": "JSONPlaceholder demo import",
+    "invalid_rows": [],
+    "attempts": [
+      {
+        "id": 1,
+        "job_id": "9c824fff-9baa-49cd-9d49-6b03843a4b47",
+        "status": "completed",
+        "elapsed_ms": 128,
+        "created_at": "2026-12-09T19:28:48.639587+00:00"
+      }
+    ]
+  },
+  "tickets": {
+    "items": [
+      {
+        "id": 5,
+        "source": "jsonplaceholder-demo",
+        "external_id": "5",
+        "title": "nesciunt quas odio",
+        "body": "repudiandae veniam quaerat sunt sed\nalias aut fugiat sit autem sed est\nvoluptatem omnis possimus esse voluptatibus quis\nest aut tenetur dolor neque",
+        "job_id": "9c824fff-9baa-49cd-9d49-6b03843a4b47",
+        "created_at": "2026-12-09T19:28:48.740622+00:00"
+      },
+      {
+        "id": 4,
+        "source": "jsonplaceholder-demo",
+        "external_id": "4",
+        "title": "eum et est occaecati",
+        "body": "ullam et saepe reiciendis voluptatem adipisci\nsit amet autem assumenda provident rerum culpa\nquis hic commodi nesciunt rem tenetur doloremque ipsam iure\nquis sunt voluptatem rerum illo velit",
+        "job_id": "9c824fff-9baa-49cd-9d49-6b03843a4b47",
+        "created_at": "2026-12-09T19:28:48.739383+00:00"
+      },
+      {
+        "id": 3,
+        "source": "jsonplaceholder-demo",
+        "external_id": "3",
+        "title": "ea molestias quasi exercitationem repellat qui ipsa sit aut",
+        "body": "et iusto sed quo iure\nvoluptatem occaecati omnis eligendi aut ad\nvoluptatem doloribus vel accusantium quis pariatur\nmolestiae porro eius odio et labore et velit aut",
+        "job_id": "9c824fff-9baa-49cd-9d49-6b03843a4b47",
+        "created_at": "2026-12-09T19:28:48.738169+00:00"
+      },
+      {
+        "id": 2,
+        "source": "jsonplaceholder-demo",
+        "external_id": "2",
+        "title": "qui est esse",
+        "body": "est rerum tempore vitae\nsequi sint nihil reprehenderit dolor beatae ea dolores neque\nfugiat blanditiis voluptate porro vel nihil molestiae ut reiciendis\nqui aperiam non debitis possimus qui neque nisi nulla",
+        "job_id": "9c824fff-9baa-49cd-9d49-6b03843a4b47",
+        "created_at": "2026-12-09T19:28:48.736881+00:00"
+      },
+      {
+        "id": 1,
+        "source": "jsonplaceholder-demo",
+        "external_id": "1",
+        "title": "sunt aut facere repellat provident occaecati excepturi optio reprehenderit",
+        "body": "quia et suscipit\nsuscipit recusandae consequuntur expedita et cum\nreprehenderit molestiae ut ut quas totam\nnostrum rerum est autem sunt rem eveniet architecto",
+        "job_id": "9c824fff-9baa-49cd-9d49-6b03843a4b47",
+        "created_at": "2026-12-09T19:28:48.734868+00:00"
+      }
+    ],
+    "total": 5,
+    "page": 1,
+    "page_size": 10
+  }
+}

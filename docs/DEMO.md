@@ -1,5 +1,7 @@
 # Five-minute demonstration
 
+For a simple first test on this already-populated laptop: upload `backend/examples/tickets.csv` once, then watch the filename result banner say Finished. Expect 0 new tickets, 5 already saved and 2 deliberately invalid rows. There are four distinct sample tickets. Choose “Charged twice for my subscription” in section 03, click Request AI suggestion once, watch the Generating message beside the ticket and wait for the model result. Edit Reviewed summary and save. Refresh and open the same ticket to confirm the saved review. History and ticket lists each show at most 10 entries per page. Browser smoke fixtures are not normal tickets and are automatically cleaned up after testing.
+
 1. Start Compose using README commands. Open the dashboard and `/docs`. Explain that every ticket is synthetic and the services are isolated.
 2. Upload `backend/examples/tickets.csv`. Observe queued/running/completed status and use `docker compose -f infra/compose.yaml logs --tail 30 worker` to show the separate process. Expected clean-first-import counts: four accepted, two rejected, one duplicate. The report names invalid record numbers (header is record 1).
 3. Upload the same file again: zero accepted, five duplicates, two rejected. Original source IDs remain unique. Open a ticket and search/filter the list.

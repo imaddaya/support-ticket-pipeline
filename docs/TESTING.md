@@ -1,5 +1,9 @@
 # Verification record
 
+The latest clean-dashboard acceptance is in [ACCEPTANCE.md](ACCEPTANCE.md): **27 backend tests, 7 frontend tests and 3 browser flows passed**, plus a fresh real model outage/recovery and persisted review check. Earlier counts below record prior verification milestones.
+
+Latest hosted results for `7a26067`: [backend/frontend/queue CI passed](https://github.com/imaddaya/support-ticket-pipeline/actions/runs/48386202116) and [explicit live external import passed](https://github.com/imaddaya/support-ticket-pipeline/actions/runs/48386202089). Local model outage/recovery evidence is in `model-acceptance.json`; the hosted external recheck is in `live-external-recheck.json`.
+
 Observed locally on Windows / Docker Desktop Linux containers, 9 December 2026 (Africa/Cairo). Commands below run from the repository root unless indicated. No paid provider was used. Python tested in containers: 3.13.18. Host Python 3.10 was not used to run this package.
 
 ## Unit and controlled provider checks — passed

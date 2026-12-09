@@ -4,6 +4,8 @@ An Imadeddine Dayeh portfolio project for practicing Python APIs, SQL, ingestion
 
 The dashboard preserves original text beside Ollama suggestions and human corrections. CSV imports report invalid rows and duplicate IDs. The JSONPlaceholder adapter imports explicitly labelled fake posts; it is not a Zendesk integration.
 
+The dashboard shows 10 jobs and 10 tickets per page. Imports are labelled with filenames and plain-language results. AI requests show progress beside the selected ticket and update automatically. Automated test tickets are cleaned up after browser checks. See [the latest acceptance checks](docs/ACCEPTANCE.md).
+
 Verified locally: PostgreSQL persistence/migrations, Redis and separate Celery worker, CSV ingestion, genuine Ollama inference, human review and the production dashboard. A [live JSONPlaceholder import](https://github.com/imaddaya/support-ticket-pipeline/actions/runs/48377225864) passed through the actual worker on an isolated GitHub runner: five demo tickets, TLS verification enabled. Direct provider connections on this laptop still fail during the TLS handshake; no insecure fallback is used. Source is published at [imaddaya/support-ticket-pipeline](https://github.com/imaddaya/support-ticket-pipeline); [hosted backend/frontend/queue verification](https://github.com/imaddaya/support-ticket-pipeline/actions/runs/48377225756) passes with the request-ordering and CSV responsiveness fixes. See TESTING for evidence and exact scope.
 
 ## Run on Windows / PowerShell
