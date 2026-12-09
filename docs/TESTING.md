@@ -19,7 +19,7 @@ docker compose -f infra/compose.yaml exec db psql -U pipeline -d pipeline -c 'CR
 docker compose -f infra/compose.yaml run --rm --no-deps -e DATABASE_URL=postgresql+psycopg://pipeline:demo@db/pipeline_test -e RUN_DB_TESTS=1 api sh -c 'alembic upgrade head && pytest -q'
 ```
 
-24 tests passed including the 19 unit checks. Real PostgreSQL tests cover committed persistence, duplicate import handling, redelivery, concurrent delivery from four threads, transaction rollback, paginated/query validation, missing IDs, visible queue-publication failure, analysis submission protection, review/category filtering and original preservation after invalid model output. Migration upgrade → downgrade → upgrade was also run successfully on this separate test database. The earliest run used the demo database; its explicitly synthetic test records remain visible. Subsequent tests use `pipeline_test`. Final verification ran against the installed rebuilt package; checks during development with a mounted source tree also set `PYTHONPATH=/app/src` explicitly.
+25 tests passed including the 19 core unit checks, five PostgreSQL checks and one async upload concurrency regression. Real PostgreSQL tests cover committed persistence, duplicate import handling, redelivery, concurrent delivery from four threads, transaction rollback, paginated/query validation, missing IDs, visible queue-publication failure, analysis submission protection, review/category filtering and original preservation after invalid model output. Migration upgrade → downgrade → upgrade was also run successfully on this separate test database. The earliest run used the demo database; its explicitly synthetic test records remain visible. Subsequent tests use `pipeline_test`. Final verification ran against the installed rebuilt package; checks during development with a mounted source tree also set `PYTHONPATH=/app/src` explicitly.
 
 ## Redis / separate Celery worker — passed
 
@@ -31,13 +31,23 @@ docker compose -f infra/compose.yaml logs --tail 50 worker
 
 Observed a real separate worker consume CSV jobs from Redis. Initial sample: 4 accepted, 2 rejected (records 7 and 8), 1 duplicate. Repeated sample: 0 accepted, 2 rejected, 5 duplicates. See `initial-live-results.json` for application/task IDs and persisted attempt evidence. Unit/DB tests call the task directly for controlled cases; this check uses actual queued delivery.
 
-## Live JSONPlaceholder — failed (environment TLS connection)
+## Live JSONPlaceholder — passed on GitHub runner; laptop TLS failure remains
 
 ```powershell
 docker compose -f infra/compose.yaml run --rm -v "${PWD}/docs:/evidence" api python tests/live_check.py
 ```
 
-The worker attempted the real HTTPS provider and exhausted its two bounded retries. A direct worker HTTPX request reported `SSL: UNEXPECTED_EOF_WHILE_READING`; Windows Invoke-WebRequest also failed establishing TLS. TLS verification was not disabled and fake cached content was not substituted. Response-contract/concurrency tests passed independently. Successful live external ingestion remains pending a working TLS route to `https://jsonplaceholder.typicode.com`. The explicit live script exits nonzero if either real provider fails, while writing observed evidence before its final assertions.
+The original laptop run failed: the worker exhausted its two bounded retries, direct HTTPX requests reported `SSL: UNEXPECTED_EOF_WHILE_READING`, and Windows Invoke-WebRequest also failed establishing TLS. A follow-up verified TLS 1.2 handshake failed too. No certificate-verification bypass, plaintext fallback or cached-content substitution was introduced. This laptop network limitation remains.
+
+The explicit [live external workflow run](https://github.com/imaddaya/support-ticket-pipeline/actions/runs/48377225864) succeeded on an isolated GitHub Ubuntu runner for commit `f84d791`. The same Compose API published an application job to Redis and a separate Celery worker fetched the five real HTTPS provider responses. Observed job `dad02eaa-bd25-409a-b776-50ab4cfbb742`: completed, 5 accepted, 0 rejected, 0 duplicates; all five persisted records carry `jsonplaceholder-demo`. Standard HTTPX TLS certificate/hostname verification remained enabled. `live-external-results.json` is copied from the workflow's emitted evidence JSON, also saved as its `live-external-evidence` Actions artifact. This proves a live worker import on the runner, not working provider connectivity on the laptop.
+
+To reproduce deliberately on a working network:
+
+```powershell
+docker compose -f infra/compose.yaml run --rm -v "${PWD}/docs:/evidence" api python tests/live_external_check.py
+```
+
+Alternatively manually dispatch `.github/workflows/live-external.yml`. Push-triggered live checks require the explicit `[live-external]` commit marker; routine tests use controlled providers. The combined `live_check.py` still checks both real providers and exits nonzero if either fails, preserving observed evidence before its final assertions. The local genuine-model result remains independently valid.
 
 ## Live local model — passed
 
@@ -58,7 +68,7 @@ npx playwright install chromium
 npm run smoke
 ```
 
-Three RTL/Vitest behavior tests passed: upload request and visible queue error/explicit refresh retry; job counts, ticket selection and explicit human category review request; failed jobs require an explicit retry click. TypeScript strict compilation and Vite production build passed. Vite 7.3.8 / Vitest 4.1.12 replaced vulnerable initial versions; npm audit reported zero vulnerabilities after updating. Playwright Chromium passed a real dashboard upload → separate worker import → ticket detail flow using a unique ticket title per run to avoid matching a previous import. Desktop and 390px mobile checks passed, including absence of whole-page horizontal overflow. `dashboard.png` and `dashboard-mobile.png` are real screenshots, visually inspected; they do not prove model inference. Hosted CI has not run yet.
+Five RTL/Vitest behavior tests passed: upload request and visible queue error/explicit refresh retry; job counts, ticket selection and explicit human category review request; failed jobs require an explicit retry click; a delayed old search cannot replace newer results even when the transport ignores cancellation; an old polling detail cannot restore the previously selected ticket. TypeScript strict compilation and Vite production build passed. Vite 7.3.8 / Vitest 4.1.12 replaced vulnerable initial versions; npm audit reported zero vulnerabilities after updating. Playwright Chromium passed a real dashboard upload → separate worker import → ticket detail flow using a unique ticket title per run to avoid matching a previous import. Desktop and 390px mobile checks passed, including absence of whole-page horizontal overflow. `dashboard.png` and `dashboard-mobile.png` are real screenshots, visually inspected; they do not prove model inference.
 
 ## Packaging / lint / reproducibility — passed
 
@@ -71,11 +81,20 @@ Wheel and sdist built; installation/import resolved to `/usr/local/lib/python3.1
 
 ## Limitations and publication
 
-No authentication, transactional outbox, crash reconciliation daemon, model accuracy benchmark or production hosting is claimed. File reads and job payloads are bounded, but multipart parsing happens before application validation; a hosted service would need upstream streaming/request limits. The small model needs human review. Existing GitHub tools do not expose repository creation, and no `gh` CLI was found. Public repository creation/publication and hosted CI are pending. After creating the empty public `imaddaya/support-ticket-pipeline` repository:
+No authentication, transactional outbox, crash reconciliation daemon, model accuracy benchmark or production hosting is claimed. File reads and job payloads are bounded, but multipart parsing happens before application validation; a hosted service would need upstream streaming/request limits. The small model needs human review.
+
+The [public repository](https://github.com/imaddaya/support-ticket-pipeline) is published. [Hosted verification run 1](https://github.com/imaddaya/support-ticket-pipeline/actions/runs/48374830384) passed for commit `6d8c1a8`: backend tests/lint/package build, frontend tests/type check/build, and the separate Redis/Celery worker smoke check. These CI checks do not call the live external or model providers. Push later verified changes with:
 
 ```powershell
-git remote add origin https://github.com/imaddaya/support-ticket-pipeline.git
-git push -u origin main
+git push origin main
 ```
+
+[Hosted verification run 2](https://github.com/imaddaya/support-ticket-pipeline/actions/runs/48377225756) passed for the targeted fixes in `f84d791`. Its deterministic checks are separate from the successful explicit live-provider run linked above. No new laptop model check was performed for these fixes; the earlier observed Ollama result is preserved.
+
+## Targeted responsiveness regressions — passed
+
+`test_upload_concurrency.py` holds the synchronous CSV publication operation on a controlled threading event, verifies that `/health` responds while upload publication is still pending, and confirms publication runs off the event-loop thread. No actual external API or model is involved. `api.py` uses `run_in_threadpool` for database/queue publication after bounded CSV validation.
+
+The two additional dashboard tests deliberately complete old responses after newer state is displayed, including a mocked transport that ignores AbortSignal. The UI combines cancellation with request versions and selected-ticket versions; polling schedules its next refresh after completion to avoid repeatedly cancelling a slow request. The regression suite verifies that old search results and an old selected-ticket detail cannot replace the current view.
 
 Do not publish credentials, local dependencies or model weights; these are excluded from Git. No other project's containers, volumes or source were changed.
