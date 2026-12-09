@@ -1,10 +1,127 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { cleanup, render, screen, waitFor } from "@testing-library/react";
+import {
+  act as reactAct,
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import App from "./App";
 afterEach(() => {
   cleanup();
+  vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+test("a slow polling detail cannot restore the previously selected ticket", async () => {
+  vi.useFakeTimers();
+  let finishOld!: (value: unknown) => void;
+  const old = new Promise((resolve) => {
+    finishOld = resolve;
+  });
+  let firstDetails = 0;
+  const first = {
+    id: 1,
+    title: "First ticket",
+    body: "First original",
+    source: "synthetic-csv",
+    suggestions: [],
+  };
+  const second = {
+    id: 2,
+    title: "Second ticket",
+    body: "Second original",
+    source: "synthetic-csv",
+    suggestions: [],
+  };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string) => {
+      if (url.endsWith("/jobs")) return { ok: true, json: async () => [] };
+      if (url.endsWith("/tickets/1")) {
+        firstDetails += 1;
+        return {
+          ok: true,
+          json: () => (firstDetails === 3 ? old : Promise.resolve(first)),
+        };
+      }
+      if (url.endsWith("/tickets/2"))
+        return { ok: true, json: async () => second };
+      return {
+        ok: true,
+        json: async () => ({ items: [first, second], total: 2 }),
+      };
+    }),
+  );
+  await reactAct(async () => {
+    render(<App />);
+  });
+  await reactAct(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /First ticket/ }));
+  });
+  expect(screen.getByText("First original")).toBeTruthy();
+  await reactAct(async () => {
+    vi.advanceTimersByTime(2000);
+  });
+  expect(firstDetails).toBe(3);
+  await reactAct(async () => {
+    fireEvent.click(screen.getByRole("button", { name: /Second ticket/ }));
+  });
+  expect(screen.getByText("Second original")).toBeTruthy();
+  await reactAct(async () => {
+    finishOld(first);
+    await old;
+  });
+  expect(screen.queryByText("First original")).toBeNull();
+  expect(screen.getByText("Second original")).toBeTruthy();
+});
+
+test("a slow superseded search cannot overwrite newer results even if fetch ignores abort", async () => {
+  let finishOld!: (value: unknown) => void;
+  let oldSignal: AbortSignal | undefined;
+  const old = new Promise((resolve) => {
+    finishOld = resolve;
+  });
+  const result = (title: string) => ({
+    items: [{ id: 1, title, body: "Synthetic", source: "synthetic-csv" }],
+    total: 1,
+    page: 1,
+    page_size: 10,
+  });
+  vi.stubGlobal(
+    "fetch",
+    vi.fn(async (url: string, init?: RequestInit) => {
+      if (url.endsWith("/jobs")) return { ok: true, json: async () => [] };
+      const q = new URL(url, "http://test").searchParams.get("q");
+      if (q === "old") {
+        oldSignal = init?.signal as AbortSignal;
+        return { ok: true, json: () => old };
+      }
+      return {
+        ok: true,
+        json: async () =>
+          q === "new" ? result("New result") : { items: [], total: 0 },
+      };
+    }),
+  );
+  render(<App />);
+  await screen.findByText(/No jobs yet/);
+  fireEvent.change(screen.getByLabelText("Search"), {
+    target: { value: "old" },
+  });
+  fireEvent.change(screen.getByLabelText("Search"), {
+    target: { value: "new" },
+  });
+  await screen.findByRole("button", { name: /New result/ });
+  expect(oldSignal?.aborted).toBe(true);
+  await reactAct(async () => {
+    finishOld(result("Old result"));
+    await old;
+  });
+  expect(screen.queryByRole("button", { name: /Old result/ })).toBeNull();
+  expect(screen.getByRole("button", { name: /New result/ })).toBeTruthy();
 });
 
 test("failed jobs require an explicit retry action", async () => {

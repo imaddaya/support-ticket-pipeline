@@ -55,10 +55,29 @@ export default function App() {
     [report, setReport] = useState("");
   const gate = useRef(false),
     selectedId = useRef<number | null>(null);
+  const query = useRef({ page, q, source, category });
+  query.current = { page, q, source, category };
+  const requestVersion = useRef(0),
+    loadController = useRef<AbortController | null>(null),
+    selectionVersion = useRef(0),
+    selectionController = useRef<AbortController | null>(null);
+  const cancelLoad = useCallback(() => {
+    requestVersion.current += 1;
+    loadController.current?.abort();
+  }, []);
   const load = useCallback(async () => {
+    loadController.current?.abort();
+    const controller = new AbortController();
+    loadController.current = controller;
+    const version = ++requestVersion.current;
+    const current = () =>
+      version === requestVersion.current && !controller.signal.aborted;
+    const ticketId = selectedId.current;
+    const ticketVersion = selectionVersion.current;
+    const { page, q, source, category } = query.current;
     try {
       const [j, t] = await Promise.all([
-        api("/jobs"),
+        api("/jobs", { signal: controller.signal }),
         api(
           "/tickets?" +
             new URLSearchParams({
@@ -67,25 +86,51 @@ export default function App() {
               ...(source ? { source } : {}),
               ...(category ? { category } : {}),
             }),
+          { signal: controller.signal },
         ),
       ]);
+      if (!current()) return;
       setJobs(j);
       setData(t);
-      if (selectedId.current) {
-        const detail = await api("/tickets/" + selectedId.current);
-        setSelected(detail);
+      if (ticketId && ticketVersion === selectionVersion.current) {
+        const detail = await api("/tickets/" + ticketId, {
+          signal: controller.signal,
+        });
+        if (
+          current() &&
+          ticketVersion === selectionVersion.current &&
+          ticketId === selectedId.current
+        ) {
+          setSelected(detail);
+        }
       }
     } catch (e) {
-      setError((e as Error).message);
+      if (current()) setError((e as Error).message);
     } finally {
-      setLoading(false);
+      if (current()) setLoading(false);
     }
-  }, [page, q, source, category]);
+  }, []);
   useEffect(() => {
-    void load();
-    const timer = setInterval(() => void load(), 2000);
-    return () => clearInterval(timer);
-  }, [load]);
+    let stopped = false;
+    let timer: ReturnType<typeof setTimeout>;
+    async function poll() {
+      await load();
+      if (!stopped) timer = setTimeout(() => void poll(), 2000);
+    }
+    void poll();
+    return () => {
+      stopped = true;
+      clearTimeout(timer);
+      cancelLoad();
+    };
+  }, [load, cancelLoad, page, q, source, category]);
+  useEffect(
+    () => () => {
+      selectionVersion.current += 1;
+      selectionController.current?.abort();
+    },
+    [],
+  );
   async function act(action: () => Promise<unknown>) {
     if (gate.current) return;
     gate.current = true;
@@ -103,8 +148,15 @@ export default function App() {
   }
   async function selectTicket(id: number) {
     await act(async () => {
-      const t = await api("/tickets/" + id);
       selectedId.current = id;
+      const version = ++selectionVersion.current;
+      selectionController.current?.abort();
+      const controller = new AbortController();
+      selectionController.current = controller;
+      setSelected(null);
+      const t = await api("/tickets/" + id, { signal: controller.signal });
+      if (controller.signal.aborted || version !== selectionVersion.current)
+        return;
       setSelected(t);
       const s = t.suggestions?.[0];
       setReviewCategory(s?.review_category || s?.category || "other");
