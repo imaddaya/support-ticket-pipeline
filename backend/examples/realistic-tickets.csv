@@ -1,0 +1,23 @@
+external_id,title,body
+SCENARIO-20261209-BILL-01,Two completed charges for one monthly subscription,"FICTIONAL TRAINING SCENARIO — no real customer data.
+
+Customer: Maya at Cedar Studio, a fictional design business.
+Product: CedarDesk Pro monthly subscription, USD 29 per month.
+
+On 8 December I renewed our subscription. The checkout page froze after I clicked Pay, so I refreshed it once. Our bank statement now shows two separate completed charges of USD 29, one at 09:14 and another at 09:16. Both are completed transactions, not pending authorizations. We only have one workspace and one active subscription. The billing page contains a single invoice for USD 29.
+
+We can still sign in and use the product normally. My main concern is the duplicate payment, not a login problem. Please investigate the second charge and refund the extra USD 29 if it was collected twice. I can supply redacted transaction references through the normal support process. I have not included card numbers or payment credentials in this ticket."
+SCENARIO-20261209-ACCOUNT-01,Lost access after replacing the phone used for two-factor authentication,"FICTIONAL TRAINING SCENARIO — no real customer data.
+
+Customer: Omar at Northfield Books, a fictional business.
+
+I replaced my damaged phone yesterday. I know my password and still have access to the email address registered to our CedarDesk account, but the sign-in page asks for a six-digit authenticator code from the old phone. I did not transfer the authenticator app and cannot find my backup codes. Resetting the password successfully changed it, but I am still asked for the authenticator code afterward.
+
+This affects only my account. My colleague can sign in to the same workspace normally, and our subscription is active. Please tell me how to start the official account-recovery and identity-verification process. I am not asking you to disable security without verification. I have not included any passwords, authenticator codes or recovery secrets."
+SCENARIO-20261209-TECH-01,CSV report export fails with error 500 for longer date ranges,"FICTIONAL TRAINING SCENARIO — no real customer data.
+
+Customer: Lina at Harbor Supplies, a fictional shop.
+
+Since this morning, exporting our sales report as CSV fails when the date range covers more than 30 days. Steps to reproduce: sign in, open Reports, choose Sales, set the range to 1 October through 30 November, then click Export CSV. A loading indicator appears for about ten seconds, followed by Server error 500. No file downloads.
+
+A seven-day report exports successfully. The on-screen report for the longer range also loads correctly; only the download fails. I reproduced the problem in Chrome and Firefox and tried a private window. A colleague gets the same result from another computer. Our billing page and other screens work normally. Please investigate the export failure and suggest a temporary way to obtain the longer report while it is fixed."
