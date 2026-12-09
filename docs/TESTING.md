@@ -39,9 +39,11 @@ docker compose -f infra/compose.yaml run --rm -v "${PWD}/docs:/evidence" api pyt
 
 The worker attempted the real HTTPS provider and exhausted its two bounded retries. A direct worker HTTPX request reported `SSL: UNEXPECTED_EOF_WHILE_READING`; Windows Invoke-WebRequest also failed establishing TLS. TLS verification was not disabled and fake cached content was not substituted. Response-contract/concurrency tests passed independently. Successful live external ingestion remains pending a working TLS route to `https://jsonplaceholder.typicode.com`. The explicit live script exits nonzero if either real provider fails, while writing observed evidence before its final assertions.
 
-## Live local model — pending download / check
+## Live local model — passed
 
-Approved free local setup: CPU-only Alpine community Ollama image, Ollama 0.40.21, `qwen2.5:0.5b`. The initial check correctly recorded unavailable-model failures while the runtime was downloading; that is not proof of inference. Final observed outcome will be recorded after the model download completes.
+Approved free local setup: CPU-only Alpine community Ollama image, Ollama 0.40.21, `qwen2.5:0.5b`. A genuine worker HTTP request completed with category `billing` and summary `Two charges for November`. Stored inference elapsed time was 1935 ms for this single observation; this is not a benchmark. Prompt revision 1, provider/model, successful status and output are persisted in `live-results.json`. The API saved an explicit human review and verified that original ticket text remained unchanged. Initial model-unavailability failures are preserved in `initial-live-results.json`; inference succeeded after installing the runtime/model. This small model has not undergone an accuracy evaluation and may produce incorrect suggestions. The combined live script still exits nonzero because JSONPlaceholder fails independently; a passing model result does not imply the external import passed.
+
+Observed local model ID: `a8b0c5157701`. `review.png` shows the real persisted result and saved review; it was captured with `node scripts/capture-review.mjs` from `frontend` and visually inspected. That capture command reads existing results and does not initiate inference.
 
 ## Frontend checks — passed
 

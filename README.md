@@ -4,6 +4,8 @@ An Imadeddine Dayeh portfolio project for practicing Python APIs, SQL, ingestion
 
 The dashboard preserves original text beside Ollama suggestions and human corrections. CSV imports report invalid rows and duplicate IDs. The JSONPlaceholder adapter imports explicitly labelled fake posts; it is not a Zendesk integration.
 
+Verified locally: PostgreSQL persistence/migrations, Redis and separate Celery worker, CSV ingestion, genuine Ollama inference, human review and the production dashboard. The JSONPlaceholder adapter is implemented and tested with controlled responses, but live ingestion is currently blocked by a TLS connection failure on this machine. GitHub publication is pending repository creation; see TESTING for exact remaining steps.
+
 ## Run on Windows / PowerShell
 
 Docker Desktop must be running with Linux containers. From this repository:
@@ -32,3 +34,5 @@ Python 3.13.18; FastAPI 0.121.1; Pydantic 2.12.4; SQLAlchemy 2.0.44; Alembic 1.1
 See [architecture](docs/ARCHITECTURE.md), [five-minute demo](docs/DEMO.md), [tests](docs/TESTING.md), [requirements evidence](docs/REQUIREMENTS.md) and [interview notes](docs/INTERVIEW_NOTES.md).
 
 ![Real running dashboard](docs/dashboard.png)
+
+![Actual local model suggestion and saved human review](docs/review.png)
